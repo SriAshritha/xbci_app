@@ -4,7 +4,7 @@ from pathlib import Path
 from streamlit.testing.v1 import AppTest
 
 APP = str(Path(__file__).resolve().parents[1] / "app.py")
-PAGES = ["🏠 Start here", "🧪 Playground", "⚖️ Compare models", "🔬 Under the hood", "📊 Performance", "❓ Science Q&A", "📚 Notes & Blog", "ℹ️ About"]
+PAGES = ["Start", "Try it", "Compare", "Inside", "Scores", "Questions", "Learn", "About"]
 
 
 def run_page(page, actions=None, timeout=300):

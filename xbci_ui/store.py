@@ -13,9 +13,9 @@ APP_DIR = Path(__file__).resolve().parents[1]
 ENV_VAR = "XBCI_ARTIFACT_ROOT"
 ROOT_NAME = "XBCI_BNCI2014_001"
 
-MODEL_LABELS = {"eegnet": "EEGNet (deep learning)", "csp_lda": "CSP + LDA (classical)"}
+MODEL_LABELS = {"eegnet": "EEGNet · a small artificial brain", "csp_lda": "CSP + LDA · the classic recipe"}
 MODEL_SHORT = {"eegnet": "EEGNet", "csp_lda": "CSP+LDA"}
-MODEL_COLORS = {"eegnet": "#1a56ff", "csp_lda": "#f08a24"}
+MODEL_COLORS = {"eegnet": "#1a73e8", "csp_lda": "#f29900"}
 MODEL_KEYS = ["eegnet", "csp_lda"]
 
 

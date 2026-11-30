@@ -1,10 +1,10 @@
-"""Notes & Blog: articles, videos, glossary, references."""
+"""Learn (Notes & Blog): short articles, videos, glossary, references — one at a time."""
 from pathlib import Path
 
 import streamlit as st
 
 from .. import content
-from ..theme import callout, chip, hero
+from ..theme import callout, chip, hero, pager, slide_title
 
 VIDEO_DIR = Path(__file__).resolve().parents[2] / "assets" / "videos"
 VIDEO_TITLES = {"01_bci_pipeline": "From brain signal to decision (the BCI pipeline)",
@@ -13,40 +13,45 @@ VIDEO_TITLES = {"01_bci_pipeline": "From brain signal to decision (the BCI pipel
                 "04_explainability": "How we explain a model: occlusion and attribution"}
 
 
+def _s_articles(S):
+    keys = list(content.ARTICLES)
+    slide_title("Short articles ", "Start with the first one and read in order — or jump to what you need.")
+    sel = st.selectbox("Pick an article", keys, format_func=lambda k: f"{keys.index(k) + 1}. {content.ARTICLES[k]['title']}", key="art_sel")
+    a = content.ARTICLES[sel]
+    with st.container(border=True):
+        st.markdown(f"## {a['title']}")
+        st.markdown(f"{chip(str(a['minutes']) + ' min read', 'gray')} &nbsp; <span class='small-muted'>{a['summary']}</span>", unsafe_allow_html=True)
+        st.markdown(a["body"])
+    i = keys.index(sel)
+    st.caption(f"Article {i + 1} of {len(keys)}" + (f" · next: {content.ARTICLES[keys[i + 1]]['title']}" if i + 1 < len(keys) else ""))
+
+
+def _s_videos(S):
+    slide_title("Videos ", "Watch and learn.")
+    vids = sorted(VIDEO_DIR.glob("*.mp4")) if VIDEO_DIR.exists() else []
+    if not vids:
+        callout("tip", "No video files found", f"Drop `.mp4` files into `{VIDEO_DIR}` and they appear here automatically.")
+        return
+    pick = st.radio("Pick a video", vids, format_func=lambda v: VIDEO_TITLES.get(v.stem, v.stem.replace("_", " ").title()), key="vid_pick")
+    st.video(str(pick))
+    st.caption("Also try the interactive tour on the **Start** page and the live experiments on the **Questions** page.")
+
+
+def _s_glossary(S):
+    slide_title("Glossary ", "Hard words, explained.")
+    q = st.text_input("Search a word", key="gl_q")
+    for term, desc in content.GLOSSARY.items():
+        if not q or q.lower() in term.lower() or q.lower() in desc.lower():
+            st.markdown(f"**{term}** — {desc}")
+
+
+def _s_refs(S):
+    slide_title("Where this comes from ", "Key sources behind the methods (please check the originals before citing).")
+    for r in content.REFERENCES:
+        st.markdown(f"- {r}")
+
+
 def render(S):
-    hero("Notes & Blog", "Plain-language articles that build up from <b>what EEG is</b> to <b>how each model computes its answer</b> and <b>how we explain it</b>. "
-         "Read in order, or jump to what you need.", [chip("8 articles", "blue"), chip("glossary", "gray"), chip("references", "gray"), chip("videos", "gray")])
-    t1, t2, t3, t4 = st.tabs(["📝 Articles", "🎬 Videos & animations", "📖 Glossary", "🔗 References"])
-    with t1:
-        keys = list(content.ARTICLES)
-        c1, c2 = st.columns([1, 3])
-        with c1:
-            sel = st.radio("Articles", keys, format_func=lambda k: content.ARTICLES[k]["title"], key="art_sel", label_visibility="collapsed")
-        with c2:
-            a = content.ARTICLES[sel]
-            st.markdown(f"## {a['title']}")
-            st.markdown(f"{chip(str(a['minutes']) + ' min read', 'gray')} &nbsp; <span class='small-muted'>{a['summary']}</span>", unsafe_allow_html=True)
-            st.markdown(a["body"])
-            i = keys.index(sel)
-            st.caption(f"Article {i + 1} of {len(keys)}" + (f" · next: {content.ARTICLES[keys[i + 1]]['title']}" if i + 1 < len(keys) else ""))
-    with t2:
-        vids = sorted(VIDEO_DIR.glob("*.mp4")) if VIDEO_DIR.exists() else []
-        if vids:
-            for v in vids:
-                st.markdown(f"#### {VIDEO_TITLES.get(v.stem, v.stem.replace('_', ' ').title())}")
-                st.video(str(v))
-        else:
-            callout("tip", "No video files found", f"Drop `.mp4` files into `{VIDEO_DIR}` and they appear here automatically.")
-        st.markdown("#### Interactive animations in this app")
-        st.markdown("- **Start here → Interactive tour**: press *Play* to watch a real trial travel from raw signal to decision.\n"
-                    "- **Playground → Time–frequency editor**: change a rhythm in a time window and watch the prediction react.\n"
-                    "- **Science Q&A → noise robustness / mirror test**: live experiments on the test set.")
-    with t3:
-        q = st.text_input("Search the glossary", key="gl_q")
-        for term, desc in content.GLOSSARY.items():
-            if not q or q.lower() in term.lower() or q.lower() in desc.lower():
-                st.markdown(f"**{term}** — {desc}")
-    with t4:
-        st.markdown("Key sources behind the methods and numbers in this app (please verify details against the originals before citing):")
-        for r in content.REFERENCES:
-            st.markdown(f"- {r}")
+    hero("Learn ", "Plain-language articles that start from <b>what EEG is</b> and end with <b>how we explain a model</b>.",
+         [chip("8 articles", "blue"), chip("videos", "gray"), chip("glossary", "gray")])
+    pager("notes", [("Articles", lambda: _s_articles(S)), ("Videos", lambda: _s_videos(S)), ("Glossary", lambda: _s_glossary(S)), ("Sources", lambda: _s_refs(S))])

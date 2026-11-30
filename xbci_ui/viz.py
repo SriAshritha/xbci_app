@@ -7,15 +7,65 @@ import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-BLUE, ORANGE, GRAY, RED, GREEN = "#1a56ff", "#f08a24", "#8a94a6", "#e5484d", "#2da44e"
-CLASS_COLORS = {"feet": "#2da44e", "left_hand": "#1a56ff", "right_hand": "#e5484d", "tongue": "#a855f7"}
+BLUE, ORANGE, GRAY, RED, GREEN = "#1a73e8", "#f29900", "#80868b", "#d93025", "#188038"
+CLASS_COLORS = {"feet": "#188038", "left_hand": "#1a73e8", "right_hand": "#d93025", "tongue": "#a142f4"}
+CLASS_EMOJI = {"left_hand": "", "right_hand": "", "feet": "", "tongue": ""}
+CLASS_PLAIN = {"left_hand": "left hand", "right_hand": "right hand", "feet": "both feet", "tongue": "tongue"}
 BAND_ORDER = ["theta", "mu", "beta_low", "beta_high", "gamma_low"]
-BASE_LAYOUT = dict(font=dict(family="Inter, Segoe UI, sans-serif", size=12, color="#1b2433"),
+BASE_LAYOUT = dict(font=dict(family="Google Sans, Roboto, Inter, sans-serif", size=13, color="#202124"),
                    paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#ffffff", margin=dict(l=40, r=20, t=40, b=40))
 
 
 def nice(label):
     return label.replace("_", " ")
+
+
+HEAD_X = "left ear  ◀  across the head  ▶  right ear"
+HEAD_Y = "back  ◀  front-to-back  ▶  front"
+
+
+def head_axes(fig, rows=None, cols=None, short=False):
+    """Give the hidden scalp-map axes real, readable labels (left/right, back/front)."""
+    xt = "left ◀ ▶ right" if short else HEAD_X
+    yt = "back ◀ ▶ front" if short else HEAD_Y
+    kw = dict(showticklabels=False, showgrid=False, zeroline=False, showline=False, ticks="")
+    tf = dict(font=dict(size=9 if short else 11, color="#5f6368"))
+    if rows is None:
+        fig.update_xaxes(visible=True, title=dict(text=xt, **tf), **kw)
+        fig.update_yaxes(visible=True, title=dict(text=yt, **tf), **kw)
+    else:
+        fig.update_xaxes(visible=True, title=dict(text=xt, **tf), row=rows, col=cols, **kw)
+        fig.update_yaxes(visible=True, title=dict(text=yt, **tf), row=rows, col=cols, **kw)
+
+
+def ensure_axis_titles(fig):
+    """Safety net: every visible axis of every chart gets a label (explicit labels are set in the builders)."""
+    def tids(ax, is_x):
+        return "x" + ax.plotly_name[5:] if is_x else "y" + ax.plotly_name[5:]
+    for is_x, sel in ((True, fig.select_xaxes), (False, fig.select_yaxes)):
+        for ax in sel():
+            if ax.visible is False:
+                continue
+            if ax.title is not None and ax.title.text:
+                continue
+            ident = tids(ax, is_x)
+            tr = [t for t in fig.data if (getattr(t, "xaxis", None) or "x") == ident] if is_x else [t for t in fig.data if (getattr(t, "yaxis", None) or "y") == ident]
+            kinds = {t.type for t in tr}
+            horiz = any(getattr(t, "orientation", None) == "h" for t in tr)
+            if not kinds:
+                continue
+            if "heatmap" in kinds:
+                txt = "Column" if is_x else "Row"
+            elif "histogram" in kinds:
+                txt = "Value" if is_x else "Number of values"
+            elif "box" in kinds:
+                txt = "Group" if is_x else "Value"
+            elif "bar" in kinds:
+                txt = ("Value" if is_x else "Item") if horiz else ("Item" if is_x else "Value")
+            else:
+                txt = "Horizontal value" if is_x else "Vertical value"
+            ax.title = dict(text=txt, font=dict(size=11, color="#5f6368"))
+    return fig
 
 
 def _legend_names(fig):
@@ -149,7 +199,7 @@ def _topo_traces(values, ch_names, ch_pos, signed, show_names, zlim, colorscale,
         if zlim[0] == zlim[1]:
             zlim = (zlim[0] - 1, zlim[1] + 1)
     heat = go.Heatmap(x=xs, y=xs, z=Z, zmin=zlim[0], zmax=zlim[1], colorscale=colorscale, showscale=showscale,
-                      hoverinfo="skip", colorbar=dict(title=colorbar_title, thickness=10, len=0.8))
+                      hoverinfo="skip", colorbar=dict(title=dict(text=colorbar_title or ("stronger ▶" if not signed else "◀ against | for ▶"), side="right"), thickness=10, len=0.8))
     sc = go.Scatter(x=xy[:, 0], y=xy[:, 1], mode="markers+text" if show_names else "markers",
                     text=list(ch_names) if show_names else None, textposition="top center",
                     textfont=dict(size=9, color="#1b2433"),
@@ -167,9 +217,10 @@ def topomap(values, ch_names, ch_pos, title=None, signed=True, show_names=True, 
     fig.add_trace(heat)
     _head_shapes(fig)
     fig.add_trace(sc)
-    fig.update_xaxes(visible=False, range=[-1.25, 1.25], constrain="domain")
-    fig.update_yaxes(visible=False, range=[-1.12, 1.25], scaleanchor="x", scaleratio=1)
-    return _layout(fig, title, height, margin=dict(l=5, r=5, t=40, b=5), plot_bgcolor="rgba(0,0,0,0)")
+    fig.update_xaxes(range=[-1.25, 1.25], constrain="domain")
+    fig.update_yaxes(range=[-1.12, 1.25], scaleanchor="x", scaleratio=1)
+    head_axes(fig)
+    return _layout(fig, title, height, margin=dict(l=30, r=5, t=40, b=30), plot_bgcolor="rgba(0,0,0,0)")
 
 
 def topomap_grid(values_list, titles, ch_names, ch_pos, ncols=4, signed=True, height_per_row=230, show_names=False,
@@ -190,14 +241,15 @@ def topomap_grid(values_list, titles, ch_names, ch_pos, ncols=4, signed=True, he
         fig.add_trace(heat, row=r, col=c)
         _head_shapes(fig, r, c)
         fig.add_trace(sc, row=r, col=c)
-        fig.update_xaxes(visible=False, range=[-1.25, 1.25], row=r, col=c)
-        fig.update_yaxes(visible=False, range=[-1.12, 1.25], scaleanchor=f"x{'' if i == 0 else i + 1}", scaleratio=1, row=r, col=c)
-    fig.update_annotations(font_size=11)
-    return _layout(fig, None, height_per_row * nrows + 20, margin=dict(l=5, r=5, t=46, b=5), plot_bgcolor="rgba(0,0,0,0)")
+        fig.update_xaxes(range=[-1.25, 1.25], row=r, col=c)
+        fig.update_yaxes(range=[-1.12, 1.25], scaleanchor=f"x{'' if i == 0 else i + 1}", scaleratio=1, row=r, col=c)
+        head_axes(fig, r, c, short=True)
+    fig.update_annotations(font_size=12)
+    return _layout(fig, None, height_per_row * nrows + 40, margin=dict(l=20, r=5, t=46, b=20), plot_bgcolor="rgba(0,0,0,0)")
 
 
 # ----------------------------------------------------------------------------- signals
-def signal_figure(x, ch_names, fs, title="EEG signal (4-38 Hz, µV)", channels=None, height=430, highlight=None):
+def signal_figure(x, ch_names, fs, title="Brain signal from 22 electrodes (each line = one electrode)", channels=None, height=430, highlight=None):
     idx = list(range(len(ch_names))) if channels is None else [ch_names.index(c) for c in channels]
     t = np.arange(x.shape[1]) / fs
     scale = np.median(np.std(x, axis=1)) * 3.0 or 1.0
@@ -208,8 +260,8 @@ def signal_figure(x, ch_names, fs, title="EEG signal (4-38 Hz, µV)", channels=N
                                  name=ch_names[i], hovertemplate=f"{ch_names[i]}  %{{x:.2f}}s<extra></extra>",
                                  showlegend=False))
     fig.update_yaxes(tickmode="array", tickvals=[-k for k in range(len(idx))], ticktext=[ch_names[i] for i in idx],
-                     showgrid=False, zeroline=False)
-    fig.update_xaxes(title="time from cue onset (s)", showgrid=True, gridcolor="#eef1f6")
+                     showgrid=False, zeroline=False, title="Electrode (sensor on the scalp)")
+    fig.update_xaxes(title="Time since the cue (seconds)", showgrid=True, gridcolor="#eef1f6")
     return _layout(fig, title, height, margin=dict(l=55, r=15, t=40, b=40))
 
 
@@ -228,27 +280,27 @@ def spectrum_figure(signals, fs, fmax=45, title="Average power spectrum", bands=
         add_band_shading(fig, bands, fmax)
     lo = math.floor(math.log10(max(min(a.min() for a in allp), 1e-9)))
     hi = math.ceil(math.log10(max(a.max() for a in allp)))
-    fig.update_yaxes(type="log", title="power (µV²/Hz)", gridcolor="#eef1f6", range=[lo, max(hi, lo + 1)], dtick=1,
+    fig.update_yaxes(type="log", title="Power (µV²/Hz, log scale)", gridcolor="#eef1f6", range=[lo, max(hi, lo + 1)], dtick=1,
                      exponentformat="power", showexponent="all")
-    fig.update_xaxes(title="frequency (Hz)", gridcolor="#eef1f6")
+    fig.update_xaxes(title="Frequency (Hz = waves per second)", gridcolor="#eef1f6")
     return _layout(fig, title, 320)
 
 
-def heat_signal(M, row_labels, fs, title, x_title="time (s)", colorscale="RdBu_r", signed=True, height=300):
+def heat_signal(M, row_labels, fs, title, x_title="Time since the cue (seconds)", colorscale="RdBu_r", signed=True, height=300, y_title="Electrode", cbar="strength"):
     t = np.arange(M.shape[1]) / fs if fs else np.arange(M.shape[1])
     lim = np.abs(M).max() or 1.0
     fig = go.Figure(go.Heatmap(z=M, x=t, y=row_labels, colorscale=colorscale if signed else "YlGnBu",
                                zmin=-lim if signed else None, zmax=lim if signed else None,
-                               colorbar=dict(thickness=10)))
+                               colorbar=dict(thickness=10, title=dict(text=cbar, side="right"))))
     fig.update_xaxes(title=x_title)
-    fig.update_yaxes(autorange="reversed")
+    fig.update_yaxes(autorange="reversed", title=y_title)
     return _layout(fig, title, height, margin=dict(l=70, r=10, t=36, b=40))
 
 
 # ----------------------------------------------------------------------------- probabilities & importances
-def prob_bar(probs, class_names, pred=None, true=None, title="Class probabilities", color=BLUE, height=250,
+def prob_bar(probs, class_names, pred=None, true=None, title="How sure is the computer about each movement?", color=BLUE, height=250,
              compare=None, compare_name="before edit"):
-    labels = [nice(c) + (" ✔ true" if true == c else "") for c in class_names]
+    labels = [nice(c) + (" true" if true == c else "") for c in class_names]
     fig = go.Figure()
     if compare is not None:
         fig.add_trace(go.Bar(y=labels, x=compare, orientation="h", marker_color="#c3cada", name=compare_name,
@@ -256,30 +308,32 @@ def prob_bar(probs, class_names, pred=None, true=None, title="Class probabilitie
     cols = [color if (pred is None or c == pred) else "#b8c2d6" for c in class_names]
     fig.add_trace(go.Bar(y=labels, x=probs, orientation="h", marker_color=cols, name="now" if compare is not None else "probability",
                          text=[f"{p:.0%}" for p in probs], textposition="outside"))
-    fig.update_xaxes(range=[0, 1.15], tickformat=".0%", gridcolor="#eef1f6")
-    fig.update_yaxes(autorange="reversed")
+    fig.update_xaxes(range=[0, 1.15], tickformat=".0%", gridcolor="#eef1f6", title="How sure the computer is (probability)")
+    fig.update_yaxes(autorange="reversed", title="Movement")
     fig.update_layout(barmode="group", showlegend=compare is not None, legend=dict(orientation="h", y=1.18))
-    return _layout(fig, title, height, margin=dict(l=120, r=40, t=40, b=30))
+    return _layout(fig, title, height, margin=dict(l=130, r=40, t=40, b=50))
 
 
-def bars(names, values, title, color=BLUE, signed=False, height=280, ytitle=""):
+def bars(names, values, title, color=BLUE, signed=False, height=280, ytitle="Value", xtitle="Item"):
     cols = [(GREEN if v >= 0 else RED) for v in values] if signed else color
     fig = go.Figure(go.Bar(x=[nice(n) for n in names], y=values, marker_color=cols))
-    fig.update_yaxes(title=ytitle, gridcolor="#eef1f6")
+    fig.update_yaxes(title=ytitle or "Value", gridcolor="#eef1f6")
+    fig.update_xaxes(title=xtitle)
     return _layout(fig, title, height)
 
 
-def grouped_bars(names, series: dict, title, height=300, ytitle="", colors=None, yrange=None):
+def grouped_bars(names, series: dict, title, height=300, ytitle="Value", colors=None, yrange=None, xtitle="Item"):
     fig = go.Figure()
     for k, (lab, vals) in enumerate(series.items()):
         c = (colors or {}).get(lab, [BLUE, ORANGE, GREEN, RED][k % 4])
         fig.add_trace(go.Bar(x=[nice(str(n)) for n in names], y=vals, name=lab, marker_color=c))
     fig.update_layout(barmode="group", legend=dict(orientation="h", y=1.15))
-    fig.update_yaxes(title=ytitle, gridcolor="#eef1f6", range=yrange)
+    fig.update_yaxes(title=ytitle or "Value", gridcolor="#eef1f6", range=yrange)
+    fig.update_xaxes(title=xtitle)
     return _layout(fig, title, height)
 
 
-def time_curves(curves: dict, fs, T, title, ytitle="relative importance", height=280, smooth=0, colors=None, vspan=None):
+def time_curves(curves: dict, fs, T, title, ytitle="How much it mattered", height=280, smooth=0, colors=None, vspan=None):
     t = np.arange(T) / fs
     fig = go.Figure()
     for k, (lab, y) in enumerate(curves.items()):
@@ -291,7 +345,7 @@ def time_curves(curves: dict, fs, T, title, ytitle="relative importance", height
         fig.add_vrect(x0=vspan[0], x1=vspan[1], fillcolor="#2da44e", opacity=0.08, line_width=0)
         fig.add_trace(go.Scatter(x=[None], y=[None], mode="markers", name="expected MI window",
                                  marker=dict(symbol="square", size=11, color="rgba(45,164,78,0.35)")))
-    fig.update_xaxes(title="time from cue onset (s)", gridcolor="#eef1f6")
+    fig.update_xaxes(title="Time since the cue (seconds)", gridcolor="#eef1f6")
     fig.update_yaxes(title=ytitle, gridcolor="#eef1f6")
     fig.update_layout(legend=dict(orientation="h", y=1.15))
     return _layout(fig, title, height)
@@ -303,44 +357,47 @@ def tf_heat(tf, band_names, fs, T, title, height=300, signed=True):
     centers = (edges[:-1] + edges[1:]) / 2
     lim = np.abs(tf).max() or 1.0
     fig = go.Figure(go.Heatmap(z=tf, x=centers, y=[nice(b) for b in band_names], colorscale="RdBu_r" if signed else "Magma",
-                               zmin=-lim if signed else None, zmax=lim if signed else None, colorbar=dict(thickness=10),
+                               zmin=-lim if signed else None, zmax=lim if signed else None, colorbar=dict(thickness=10, title=dict(text="how much it mattered", side="right")),
                                hovertemplate="t=%{x:.2f}s  %{y}: %{z:.3f}<extra></extra>"))
-    fig.update_xaxes(title="time from cue onset (s)")
+    fig.update_xaxes(title="Time since the cue (seconds)")
+    fig.update_yaxes(title="Brain rhythm (frequency band)")
     return _layout(fig, title, height)
 
 
-def confusion_fig(cm, labels, normalize=True, title="Confusion matrix", height=340):
+def confusion_fig(cm, labels, normalize=True, title="Where does the computer get confused?", height=340, xtitle="What the computer answered", ytitle="What was really imagined"):
     cm = np.asarray(cm, float)
     z = cm / np.maximum(cm.sum(1, keepdims=True), 1) if normalize else cm
     txt = [[f"{z[i, j]:.0%}<br>({int(cm[i, j])})" if normalize else f"{int(cm[i, j])}" for j in range(cm.shape[1])]
            for i in range(cm.shape[0])]
     fig = go.Figure(go.Heatmap(z=z, x=[nice(l) for l in labels], y=[nice(l) for l in labels], colorscale="Blues",
                                text=txt, texttemplate="%{text}", showscale=False, zmin=0, zmax=1 if normalize else None))
-    fig.update_xaxes(title="predicted", side="bottom")
-    fig.update_yaxes(title="true", autorange="reversed")
-    return _layout(fig, title, height, margin=dict(l=80, r=10, t=40, b=60))
+    fig.update_xaxes(title=xtitle, side="bottom")
+    fig.update_yaxes(title=ytitle, autorange="reversed")
+    return _layout(fig, title, height, margin=dict(l=110, r=10, t=40, b=70))
 
 
-def contrib_bar(names, values, title, height=320, topn=12):
+def contrib_bar(names, values, title, height=320, topn=12, ytitle="Clue"):
     values = np.asarray(values, float)
     order = np.argsort(-np.abs(values))[:topn][::-1]
     fig = go.Figure(go.Bar(y=[names[i] for i in order], x=values[order], orientation="h",
                            marker_color=[GREEN if values[i] >= 0 else RED for i in order],
                            hovertemplate="%{y}: %{x:.3f}<extra></extra>"))
-    fig.update_xaxes(title="contribution to the decision score", gridcolor="#eef1f6", zeroline=True, zerolinecolor="#3b4558")
-    return _layout(fig, title, height, margin=dict(l=130, r=20, t=40, b=40))
+    fig.update_xaxes(title="◀ pushes AGAINST   |   pushes FOR ▶  (score points)", gridcolor="#eef1f6", zeroline=True, zerolinecolor="#3b4558")
+    fig.update_yaxes(title=ytitle)
+    return _layout(fig, title, height, margin=dict(l=150, r=20, t=40, b=50))
 
 
-def box_by_group(df, x, y, title, color=None, height=320, ytitle=""):
+def box_by_group(df, x, y, title, color=None, height=320, ytitle="Value", xtitle="Group"):
     fig = go.Figure()
     for g, d in df.groupby(x):
         fig.add_trace(go.Box(y=d[y], name=nice(str(g)), boxpoints="outliers", marker_color=CLASS_COLORS.get(str(g), BLUE)))
-    fig.update_yaxes(title=ytitle, gridcolor="#eef1f6", zeroline=True, zerolinecolor="#3b4558")
+    fig.update_yaxes(title=ytitle or "Value", gridcolor="#eef1f6", zeroline=True, zerolinecolor="#3b4558")
+    fig.update_xaxes(title=xtitle)
     fig.update_layout(showlegend=False)
     return _layout(fig, title, height)
 
 
-def line_multi(x, series: dict, title, xtitle="", ytitle="", height=300, colors=None, yrange=None):
+def line_multi(x, series: dict, title, xtitle="Step", ytitle="Value", height=300, colors=None, yrange=None):
     fig = go.Figure()
     for k, (lab, y) in enumerate(series.items()):
         fig.add_trace(go.Scatter(x=x, y=y, mode="lines+markers", name=lab,
@@ -351,7 +408,7 @@ def line_multi(x, series: dict, title, xtitle="", ytitle="", height=300, colors=
     return _layout(fig, title, height)
 
 
-def gauge(value, title, lo=-1, hi=1, height=215):
+def gauge(value, title, lo=-1, hi=1, height=235, axis_label=None):
     v = 0 if value is None or (isinstance(value, float) and np.isnan(value)) else value
     title = str(title).replace("\n", "<br>")
     fig = go.Figure(go.Indicator(mode="gauge+number", value=v, domain=dict(x=[0.05, 0.95], y=[0.0, 0.72]), number=dict(valueformat=".2f", font=dict(size=30)),
@@ -360,7 +417,9 @@ def gauge(value, title, lo=-1, hi=1, height=215):
                                                    dict(range=[lo + (hi - lo) * 0.5, hi], color="#e6eeff")])))
     fig.add_annotation(text=title, x=0.5, y=1.0, xref="paper", yref="paper", yanchor="top", showarrow=False,
                        font=dict(size=12, color="#1b2433"))
-    return _layout(fig, None, height, margin=dict(l=25, r=25, t=8, b=8))
+    note = axis_label or ("scale: −1 = opposite · 0 = unrelated · +1 = identical" if (lo, hi) == (-1, 1) else f"scale: {lo:g} … {hi:g}")
+    fig.add_annotation(text=note, x=0.5, y=0.0, xref="paper", yref="paper", yanchor="top", showarrow=False, font=dict(size=10, color="#5f6368"))
+    return _layout(fig, None, height, margin=dict(l=25, r=25, t=8, b=22))
 
 
 def electrode_map(ch_names, ch_pos, highlight=(), title=None, height=380):
@@ -371,6 +430,7 @@ def electrode_map(ch_names, ch_pos, highlight=(), title=None, height=380):
     fig.add_trace(go.Scatter(x=xy[:, 0], y=xy[:, 1], mode="markers+text", text=list(ch_names), textposition="top center", textfont=dict(size=10),
                              marker=dict(size=[16 if h else 11 for h in hl], color=[RED if h else "#2a3a56" for h in hl], line=dict(color="white", width=1.5)),
                              hovertemplate="%{text}<extra></extra>", showlegend=False))
-    fig.update_xaxes(visible=False, range=[-1.25, 1.25], constrain="domain")
-    fig.update_yaxes(visible=False, range=[-1.12, 1.25], scaleanchor="x", scaleratio=1)
-    return _layout(fig, title, height, margin=dict(l=5, r=5, t=40, b=5), plot_bgcolor="rgba(0,0,0,0)")
+    fig.update_xaxes(range=[-1.25, 1.25], constrain="domain")
+    fig.update_yaxes(range=[-1.12, 1.25], scaleanchor="x", scaleratio=1)
+    head_axes(fig)
+    return _layout(fig, title, height, margin=dict(l=30, r=5, t=40, b=30), plot_bgcolor="rgba(0,0,0,0)")

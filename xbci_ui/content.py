@@ -143,7 +143,7 @@ Each term $a_{c,k}f_k$ is an **exact additive contribution** — that is why the
 Rows of $\mathbf W$ are filters; the columns of $\mathbf W^{-1}$ (**patterns**) are the scalp topographies of the sources (Haufe et al., 2014). The app draws **patterns**.
 
 ### Strengths / weaknesses
-✔ tiny, fast, interpretable · ✔ works with few trials · ✘ hand-designed features, discards timing and phase · ✘ sensitive to outliers/artifacts because variance is not robust.
+tiny, fast, interpretable · works with few trials · hand-designed features, discards timing and phase · sensitive to outliers/artifacts because variance is not robust.
 """)
 
 _add("xai", "6 · How the app explains a decision", 9,

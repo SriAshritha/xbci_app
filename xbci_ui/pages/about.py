@@ -6,13 +6,12 @@ import pandas as pd
 import streamlit as st
 
 from .. import store
-from ..theme import callout, chip, hero, table
+from ..theme import callout, chip, hero, pager, slide_title, table
 
 
-def render(S):
-    root, sid, xc = S["root"], S["sid"], S["xc"]
-    hero("About & reproducibility", "Every number in this app comes from files on disk — no hidden state. Here is exactly what was used.",
-         [chip("versions", "gray"), chip("hyper-parameters", "gray"), chip("checkpoint IDs", "gray"), chip("integrity check", "gray")])
+def _s_soft(S):
+    root = S["root"]
+    slide_title("What was used ", "Every number in this app comes from files on disk — nothing is hidden.")
     c1, c2 = st.columns(2)
     with c1:
         st.markdown("#### Software used for training")
@@ -23,25 +22,32 @@ def render(S):
         else:
             st.info("env/versions.json not found.")
     with c2:
-        st.markdown("#### Experiment configuration (hyper-parameters, seed)")
+        st.markdown("#### Settings (hyper-parameters, seed)")
         cfg = store.get_experiment_config(root)
         st.json(cfg if cfg else {"info": "env/experiment_config.json not found"}, expanded=False)
-    st.markdown("#### Model checkpoints")
+
+
+def _s_models(S):
+    root, ref = S["root"], S["ref"]
+    slide_title("Models & data ", "Which models were trained, and on what.")
     rows = []
     for s in store.list_subjects(root):
         for m in store.MODEL_KEYS:
             stt = store.get_status(root, m, s)
-            rows.append({"subject": s, "model": store.MODEL_SHORT[m], "checkpoint_id": stt.get("checkpoint_id"), "finished": stt.get("finished"),
-                         "epochs run": str(stt.get("epochs_run", "–")), "best epoch": str(stt.get("best_epoch", "–")), "val acc": round(float(stt.get("best_val_acc", stt.get("val_acc", float('nan')))), 3)})
+            rows.append({"person": s, "model": store.MODEL_SHORT[m], "checkpoint_id": stt.get("checkpoint_id"), "finished": stt.get("finished"),
+                         "rounds": str(stt.get("epochs_run", "–")), "best round": str(stt.get("best_epoch", "–")), "practice score": round(float(stt.get("best_val_acc", stt.get("val_acc", float("nan")))), 3)})
     table(pd.DataFrame(rows))
-    st.markdown("#### Data & preprocessing")
-    ref = S["ref"]
+    st.markdown("#### Data & cleaning")
     st.json({k: ref[k] for k in ["dataset", "sampling_frequency_hz", "software_filter", "hardware_filter", "reference", "artifact_removal", "epoch", "frequency_bands_hz"] if k in ref}, expanded=False)
-    st.markdown("#### Integrity check")
+
+
+def _s_check(S):
+    root, xc = S["root"], S["xc"]
+    slide_title("Check & disclaimer ", "Make sure the files were not changed since training.")
     mf = Path(root) / "manifest.json"
     if not mf.exists():
         st.info("manifest.json not found.")
-    elif st.button("Verify SHA-256 of model & reference files", key="verify"):
+    elif st.button("Verify the model & reference files", key="verify"):
         man = xc.load_json(mf)
         bad, n = [], 0
         bar = st.progress(0.0)
@@ -55,6 +61,10 @@ def render(S):
         if bad:
             callout("bad", "Mismatch", f"{len(bad)} of {n} files differ from the manifest:<br>" + "<br>".join(bad[:15]))
         else:
-            callout("ok", "All good", f"{n} files match the SHA-256 checksums recorded at training time.")
-    st.markdown("#### Disclaimer")
-    st.markdown("Research and teaching tool — **not a medical device**. Explanations describe what the *models* used, not necessarily what the brain did. See *Notes › Limitations*.")
+            callout("ok", "All good ", f"{n} files match the checksums recorded at training time.")
+    callout("warn", "Please remember", "This is a research and teaching tool — <b>not a medical device</b>. Explanations show what the <i>models</i> used, not necessarily what the brain did.")
+
+
+def render(S):
+    hero("About ", "Where the numbers come from, and how to check them.", [chip("versions", "gray"), chip("settings", "gray"), chip("integrity check", "gray")])
+    pager("about", [("Software", lambda: _s_soft(S)), ("Models & data", lambda: _s_models(S)), ("Check", lambda: _s_check(S))])

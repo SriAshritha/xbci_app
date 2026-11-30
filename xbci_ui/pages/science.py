@@ -5,20 +5,20 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from .. import analysis, signals, store, viz
-from ..theme import callout, chip, hero, kpi_row, plot, table
+from ..theme import callout, chip, hero, kpi_row, look, pager, plot, say, slide_title, table
 
 QUESTIONS = {
-    "q1": "Which electrodes does each model rely on — for each class?",
-    "q2": "Do the models look where neuroscience says they should?",
-    "q3": "Which rhythms (frequency bands) carry the evidence?",
-    "q4": "When during the trial is the evidence strongest?",
-    "q5": "Does a confident model tend to be a correct model?",
-    "q6": "Which electrodes matter most when they are removed?",
-    "q7": "Which frequency bands matter most when they are removed?",
-    "q8": "How robust are the models to noise?",
-    "q9": "If I mirror the head (swap left ↔ right), do left-hand and right-hand predictions swap?",
-    "q10": "Do the two models look at the same electrodes? (per class)",
-    "q11": "Why do some subjects perform near chance?",
+    "q1": "Which spots on the head does each computer-brain use?",
+    "q2": "Do they look where scientists expect?",
+    "q3": "Which brain rhythms matter most?",
+    "q4": "When, during the 4 seconds, is the evidence strongest?",
+    "q5": "When it sounds sure, is it usually right?",
+    "q6": "What if we switch off one sensor?",
+    "q7": "What if we remove one brain rhythm?",
+    "q8": "What if the recording is noisy?",
+    "q9": "What if we mirror the head (left ↔ right)?",
+    "q10": "Do the two computer-brains look at the same spots?",
+    "q11": "Why do some people score close to guessing?",
 }
 
 
@@ -45,8 +45,8 @@ def _collect(root, subjects, m, cn):
 
 def _scope(S, key):
     subs = store.list_subjects(S["root"])
-    c = st.radio("Data", [f"Subject {S['sid']:02d}", "All subjects"], horizontal=True, key=f"sc_scope_{key}")
-    return [S["sid"]] if c.startswith("Subject") else subs
+    c = st.radio("Whose recordings?", [f"Person {S['sid']:02d}", "Everybody"], horizontal=True, key=f"sc_scope_{key}")
+    return [S["sid"]] if c.startswith("Person") else subs
 
 
 def q1(S):
@@ -88,7 +88,8 @@ def q2(S):
                                  marker_color=store.MODEL_COLORS[m], showlegend=(cname == cn[0].replace("_", " "))))
     fig.update_layout(boxmode="group", legend=dict(orientation="h", y=1.15))
     fig.add_hline(y=0, line_color="#3b4558")
-    fig.update_yaxes(title="lateralisation index (+ = right hemisphere)", gridcolor="#eef1f6")
+    fig.update_yaxes(title="Left/right lean (− left side · + right side)", gridcolor="#eef1f6")
+    fig.update_xaxes(title="Movement the computer answered")
     plot(viz._layout(fig, "Evidence lateralisation by predicted class (correct trials)", 360), key="sc_q2a")
     st.caption("Neuroscience expects **left hand → positive** (right motor cortex) and **right hand → negative**. Feet/tongue should be near 0 (mid-line / bilateral).")
     st.markdown("##### b) Does the model's evidence map match the real band-power change in the data?")
@@ -114,7 +115,8 @@ def q2(S):
             dd = d[d["model"] == store.MODEL_SHORT[m]]
             fig.add_trace(go.Bar(x=dd["class"], y=dd["r"], name=store.MODEL_SHORT[m], marker_color=store.MODEL_COLORS[m]))
         fig.update_layout(barmode="group", legend=dict(orientation="h", y=1.15))
-        fig.update_yaxes(title="spatial correlation (Pearson r)", range=[-1, 1], gridcolor="#eef1f6")
+        fig.update_yaxes(title="How well the two maps match (−1 … +1)", range=[-1, 1], gridcolor="#eef1f6")
+        fig.update_xaxes(title="Movement")
         plot(viz._layout(fig, "Model evidence vs |class-specific mu/beta power change| across electrodes", 330), key="sc_q2b")
         c1, c2 = st.columns(2)
         maps_real = analysis.band_power_contrast(root, sid, (8.0, 13.0), (1.5, 3.5))["maps"]
@@ -134,9 +136,10 @@ def q3(S):
             continue
         M = np.stack([A["freq_importance"][((df["y_pred"] == c) & df["correct"]).values].mean(0) if ((df["y_pred"] == c) & df["correct"]).sum() else np.zeros(5) for c in range(4)])
         fig = go.Figure(go.Heatmap(z=M, x=[b.replace("_", " ") for b in signals.BAND_NAMES], y=[c.replace("_", " ") for c in cn], colorscale="RdBu_r", zmid=0,
-                                   text=np.round(M, 2), texttemplate="%{text}", colorbar=dict(thickness=10, title="Δ logit")))
-        fig.update_yaxes(autorange="reversed")
-        plot(viz._layout(fig, f"{store.MODEL_SHORT[m]} · drop of the class score when the band is removed (correct trials)", 300), key=f"sc_q3_{m}")
+                                   text=np.round(M, 2), texttemplate="%{text}", colorbar=dict(thickness=10, title=dict(text="score drop", side="right"))))
+        fig.update_yaxes(autorange="reversed", title="Movement")
+        fig.update_xaxes(title="Brain rhythm removed")
+        plot(viz._layout(fig, f"{store.MODEL_SHORT[m]} · how much the score drops when a rhythm is removed", 320), key=f"sc_q3_{m}")
     st.caption("Expect the **mu (8–13 Hz)** and **beta** bands to dominate for a motor-imagery model. Large importance in theta (4–8) or gamma (30–38) would hint at artifacts (eye movement, muscle).")
 
 
@@ -152,7 +155,7 @@ def q4(S):
         if df is None:
             continue
         ser = {cn[c].replace("_", " "): (A["window_importance"][((df["y_pred"] == c) & df["correct"]).values].mean(0) if ((df["y_pred"] == c) & df["correct"]).sum() else np.zeros(8)) for c in range(4)}
-        fig = viz.line_multi(centers, ser, f"{store.MODEL_SHORT[m]} · share of |IG| per 0.5 s window", "time from cue (s)", "share", colors={cn[c].replace("_", " "): viz.CLASS_COLORS[cn[c]] for c in range(4)})
+        fig = viz.line_multi(centers, ser, f"{store.MODEL_SHORT[m]} · share of |IG| per 0.5 s window", "Time since the cue (seconds)", "Share of the evidence", colors={cn[c].replace("_", " "): viz.CLASS_COLORS[cn[c]] for c in range(4)})
         fig.add_vrect(x0=1.0, x1=4.0, fillcolor="#2da44e", opacity=0.07, line_width=0)
         with col:
             plot(fig, key=f"sc_q4_{m}")
@@ -173,7 +176,8 @@ def q5(S):
             fig.add_trace(go.Box(y=d["conf"], x=[store.MODEL_SHORT[m]] * len(d), name=name, legendgroup=name, showlegend=(m == "eegnet"), marker_color=viz.GREEN if ok else viz.RED))
             rows.append({"model": store.MODEL_SHORT[m], "outcome": name, "median confidence": round(float(d["conf"].median()), 3) if len(d) else None, "n": len(d)})
     fig.update_layout(boxmode="group", legend=dict(orientation="h", y=1.15))
-    fig.update_yaxes(title="top predicted probability", gridcolor="#eef1f6")
+    fig.update_yaxes(title="How sure the computer said it was", gridcolor="#eef1f6", tickformat=".0%")
+    fig.update_xaxes(title="Computer-brain")
     plot(viz._layout(fig, "Confidence when right vs when wrong (test trials)", 340), key="sc_q5")
     table(pd.DataFrame(rows))
     st.caption("If the green boxes sit clearly above the red ones, confidence is informative (a low-confidence flag can be used to *reject* uncertain trials). If they overlap, confidence says little.")
@@ -201,7 +205,7 @@ def q7(S):
         with st.spinner(f"{store.MODEL_SHORT[m]} …"):
             base, d = analysis.band_ablation(root, m, S["sid"])
         ser[store.MODEL_SHORT[m]] = list(d.values())
-    plot(viz.grouped_bars(signals.BAND_NAMES, ser, f"Accuracy drop when a band is filtered out (Subject {S['sid']:02d}, test trials)", colors={"EEGNet": viz.BLUE, "CSP+LDA": viz.ORANGE}, ytitle="Δ accuracy"), key="sc_q7")
+    plot(viz.grouped_bars(signals.BAND_NAMES, ser, f"Accuracy drop when a band is filtered out (Subject {S['sid']:02d}, test trials)", colors={"EEGNet": viz.BLUE, "CSP+LDA": viz.ORANGE}, ytitle="Accuracy lost (higher = more important)", xtitle="Brain rhythm removed"), key="sc_q7")
     st.caption("Global version of the per-trial band importance. Bands outside the pre-filter (<4 Hz, >38 Hz) were already removed before training.")
 
 
@@ -212,7 +216,7 @@ def q8(S):
         with st.spinner(f"{store.MODEL_SHORT[m]} …"):
             snrs, acc = analysis.noise_robustness(root, m, S["sid"])
         ser[store.MODEL_SHORT[m]] = acc
-    fig = viz.line_multi(snrs, ser, f"Accuracy when band-limited noise is added (Subject {S['sid']:02d})", "signal-to-noise ratio (dB)  ← noisier", "test accuracy",
+    fig = viz.line_multi(snrs, ser, f"Accuracy when band-limited noise is added (Subject {S['sid']:02d})", "Signal vs noise (dB)  ← noisier  ·  cleaner →", "Share of answers that were right",
                          colors={"EEGNet": viz.BLUE, "CSP+LDA": viz.ORANGE}, yrange=[0, 1])
     fig.add_hline(y=0.25, line_dash="dash", line_color="#8a94a6")
     fig.update_xaxes(autorange="reversed")
@@ -248,7 +252,8 @@ def q10(S):
         d = c[c["agree"] == a]
         fig.add_trace(go.Box(y=d["channel_pearson"], x=d["class"], name=a, marker_color=col))
     fig.update_layout(boxmode="group", legend=dict(orientation="h", y=1.15))
-    fig.update_yaxes(title="correlation of channel importance (EEGNet vs CSP+LDA)", range=[-1, 1], gridcolor="#eef1f6")
+    fig.update_yaxes(title="How alike their favourite spots are (−1 … +1)", range=[-1, 1], gridcolor="#eef1f6")
+    fig.update_xaxes(title="Movement that was really imagined")
     plot(viz._layout(fig, "Do the two models use the same electrodes?", 360), key="sc_q10")
     st.caption(f"Median similarity: agree {c[c['agree'] == 'models agree']['channel_pearson'].median():.2f} · disagree {c[c['agree'] == 'models disagree']['channel_pearson'].median():.2f}.  1 = identical electrode pattern, 0 = unrelated.")
 
@@ -266,9 +271,9 @@ def q11(S):
     for m, col in [("EEGNet test", viz.BLUE), ("CSP+LDA test", viz.ORANGE)]:
         fig.add_trace(go.Scatter(x=d["class_contrast_dB"], y=d[m], mode="markers+text", text=[f"S{int(s):02d}" for s in d["subject"]], textposition="top center", name=m.replace(" test", ""), marker=dict(size=11, color=col)))
     fig.add_hline(y=0.25, line_dash="dash", line_color="#8a94a6")
-    fig.update_xaxes(title="average class-specific mu/beta power change (|dB| vs all-class mean, 1.5–3.5 s)", gridcolor="#eef1f6")
-    fig.update_yaxes(title="test accuracy", range=[0, 1], gridcolor="#eef1f6")
-    plot(viz._layout(fig, "Subjects whose classes differ more in mu/beta power are easier to decode", 400), key="sc_q11")
+    fig.update_xaxes(title="How clearly the brain rhythm changes between movements (dB)", gridcolor="#eef1f6")
+    fig.update_yaxes(title="Share of answers that were right", range=[0, 1], gridcolor="#eef1f6", tickformat=".0%")
+    plot(viz._layout(fig, "People whose brain rhythms change more are easier to decode", 400), key="sc_q11")
     if len(d) >= 4:
         r1 = np.corrcoef(d["class_contrast_dB"], d["EEGNet test"])[0, 1]
         r2 = np.corrcoef(d["class_contrast_dB"], d["CSP+LDA test"])[0, 1]
@@ -280,9 +285,13 @@ def q11(S):
 FUNCS = {"q1": q1, "q2": q2, "q3": q3, "q4": q4, "q5": q5, "q6": q6, "q7": q7, "q8": q8, "q9": q9, "q10": q10, "q11": q11}
 
 
-def render(S):
-    hero("Science Q&A", "Questions a neuroscientist or BCI engineer would actually ask — answered with the saved explanations and live experiments on the test data.",
-         [chip(f"{len(QUESTIONS)} questions", "blue"), chip("explanations from disk", "gray"), chip("live ablation tests", "gray")])
-    q = st.selectbox("Choose a question", list(QUESTIONS), format_func=lambda k: f"{list(QUESTIONS).index(k) + 1}. {QUESTIONS[k]}", key="sc_q")
-    st.markdown(f"### {QUESTIONS[q]}")
+def _slide(S, q):
+    slide_title(QUESTIONS[q], "Answered from the saved explanations and live experiments on the test recordings.")
     FUNCS[q](S)
+
+
+def render(S):
+    hero("Questions ", "Questions a curious scientist would ask — answered with real data. Pick one with the chips, or press Next.",
+         [chip(f"{len(QUESTIONS)} questions", "blue"), chip("live experiments", "gray")])
+    steps = [(f"Q{i + 1}", (lambda q=q: _slide(S, q))) for i, q in enumerate(QUESTIONS)]
+    pager("sc", steps)

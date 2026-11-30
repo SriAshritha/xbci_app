@@ -1,98 +1,144 @@
-"""Look & feel: CSS, header, cards, step-flow, callouts."""
+"""Look & feel: a calm, Google-like interface.
+
+Design principles used here (HCI):
+  * one idea per screen  (step-by-step "slides" instead of long scrolling pages)
+  * progressive disclosure (details hidden until asked for)
+  * recognition over recall (icons + plain-language labels, always-visible progress)
+  * immediate feedback (live sliders, instant results, friendly messages)
+  * generous white-space, one accent colour, large readable text
+"""
 import html
+
 import streamlit as st
 
-PRIMARY = "#1a56ff"
-INK = "#1b2433"
-MUTED = "#5b6678"
-BG = "#f0f3f8"
+PRIMARY = "#1a73e8"      # Google blue
+INK = "#202124"
+MUTED = "#5f6368"
+LINE = "#dadce0"
+BG = "#ffffff"
+SOFT = "#f8f9fa"
 
 CSS = f"""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-html, body, [class*="css"], .stApp {{ font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif; color: {INK}; }}
-.stApp {{ background: {BG}; }}
-header[data-testid="stHeader"] {{ background: transparent; height: 0; }}
-#MainMenu, footer {{ visibility: hidden; }}
-.block-container {{ padding-top: 0.6rem; padding-bottom: 4rem; max-width: 1320px; }}
-section[data-testid="stSidebar"] {{ background: #ffffff; border-right: 1px solid #e3e8f0; }}
-h1, h2, h3, h4 {{ letter-spacing: -0.01em; color: {INK}; }}
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Google+Sans:wght@400;500;700&display=swap');
+html, body, [class*="css"], .stApp {{ font-family: 'Google Sans','Roboto','Inter','Segoe UI',system-ui,sans-serif; color:{INK}; font-size:17px; }}
+.stApp {{ background:{BG}; }}
+header[data-testid="stHeader"] {{ background:transparent; height:0; }}
+#MainMenu, footer {{ visibility:hidden; }}
+section[data-testid="stSidebar"] {{ display:none; }}
+.block-container {{ padding-top:.8rem; padding-bottom:4rem; max-width:1100px; }}
+h1,h2,h3,h4 {{ color:{INK}; font-weight:500; letter-spacing:0; }}
 
-/* top bar */
-.xb-brand {{ display:flex; align-items:center; gap:.7rem; padding:.35rem 0; }}
-.xb-logo {{ width:38px; height:38px; border-radius:10px; background:linear-gradient(135deg,{PRIMARY},#6f3bff);
-  display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:1.05rem; }}
-.xb-brand b {{ font-size:1.02rem; line-height:1.15; display:block; }}
-.xb-brand span {{ font-size:.78rem; color:{MUTED}; }}
-.xb-chip {{ display:inline-block; padding:.22rem .65rem; border-radius:999px; font-size:.74rem; font-weight:600;
-  background:#fff8e6; border:1px solid #f3d58a; color:#8a5a00; }}
-.xb-chip.ok {{ background:#eaf8f0; border-color:#a6dcbc; color:#14683a; }}
-.xb-chip.blue {{ background:#e9f0ff; border-color:#bcd0ff; color:#1a45c7; }}
-.xb-chip.gray {{ background:#eef1f6; border-color:#dde3ec; color:#4a566a; }}
+/* ---------- top bar ---------- */
+.xb-brand {{ display:flex; align-items:center; gap:.6rem; }}
+.xb-logo {{ width:36px; height:36px; border-radius:50%; background:conic-gradient(#ea4335,#fbbc04,#34a853,#1a73e8,#ea4335);
+  display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; }}
+.xb-logo i {{ width:26px; height:26px; border-radius:50%; background:#fff; color:{PRIMARY}; font-style:normal; display:flex; align-items:center; justify-content:center; font-size:.95rem; }}
+.xb-brand b {{ font-size:1.15rem; font-weight:500; }}
+.xb-brand span {{ display:block; font-size:.78rem; color:{MUTED}; }}
+.xb-chip {{ display:inline-block; padding:.2rem .7rem; border-radius:999px; font-size:.78rem; font-weight:500; background:{SOFT}; border:1px solid {LINE}; color:{MUTED}; max-width:100%; word-break:break-all; }}
+.xb-chip.ok {{ background:#e6f4ea; border-color:#ceead6; color:#137333; }}
+.xb-chip.blue {{ background:#e8f0fe; border-color:#d2e3fc; color:#1967d2; }}
+.xb-chip.gray {{ background:{SOFT}; }}
 
-/* nav pills (st.radio with key=nav) */
-.st-key-nav div[role="radiogroup"] {{ gap:.25rem; background:#fff; border:1px solid #e3e8f0; padding:.25rem; border-radius:12px;
-  justify-content:center; flex-wrap:wrap; }}
-.st-key-nav label {{ background:transparent; padding:.38rem .9rem; border-radius:9px; cursor:pointer; margin:0; }}
+/* navigation pills */
+.st-key-nav div[role="radiogroup"] {{ gap:.2rem; flex-wrap:wrap; justify-content:center; }}
+.st-key-nav label {{ padding:.4rem .95rem; border-radius:999px; cursor:pointer; margin:0; border:1px solid transparent; }}
 .st-key-nav label > div:first-child {{ display:none; }}
-.st-key-nav label p {{ font-size:.84rem; font-weight:600; color:{MUTED}; margin:0; }}
-.st-key-nav label:has(input:checked) {{ background:#e9f0ff; }}
+.st-key-nav label p {{ font-size:.95rem; font-weight:500; color:{MUTED}; margin:0; }}
+.st-key-nav label:has(input:checked) {{ background:#e8f0fe; }}
 .st-key-nav label:has(input:checked) p {{ color:{PRIMARY}; }}
-.st-key-nav label:hover {{ background:#f3f6fb; }}
+.st-key-nav label:hover {{ background:{SOFT}; }}
 
-/* cards */
-div[data-testid="stVerticalBlockBorderWrapper"] {{ background:#fff; border-radius:14px; }}
-.xb-card {{ background:#fff; border:1px solid #e3e8f0; border-radius:14px; padding:1.1rem 1.3rem; margin-bottom:.8rem; }}
+/* ---------- cards ---------- */
+div[data-testid="stVerticalBlockBorderWrapper"] {{ background:#fff; border-radius:16px; border-color:{LINE}; }}
+.xb-card {{ background:#fff; border:1px solid {LINE}; border-radius:16px; padding:1.1rem 1.3rem; margin-bottom:.8rem; }}
 .xb-card h4 {{ margin:0 0 .35rem 0; }}
-.xb-hero {{ background:linear-gradient(135deg,#ffffff 0%, #eaf0ff 100%); border:1px solid #dbe5ff; border-radius:18px;
-  padding:1.8rem 2rem; margin:.6rem 0 1rem 0; }}
-.xb-hero h1 {{ font-size:2rem; margin:0 0 .4rem 0; font-weight:800; }}
-.xb-hero p {{ color:{MUTED}; font-size:1.02rem; margin:0; max-width:900px; }}
-.xb-kpi {{ background:#fff; border:1px solid #e3e8f0; border-radius:14px; padding:.9rem 1.1rem; }}
-.xb-kpi .v {{ font-size:1.6rem; font-weight:800; color:{INK}; line-height:1.15; }}
-.xb-kpi .l {{ font-size:.76rem; color:{MUTED}; text-transform:uppercase; letter-spacing:.05em; font-weight:600; }}
-.xb-kpi .s {{ font-size:.78rem; color:{MUTED}; }}
-.xb-kpi .v.long {{ font-size:1.02rem; word-break:break-all; overflow-wrap:anywhere; line-height:1.3; }}
-.xb-kpi {{ overflow:hidden; }}
-.xb-chip {{ max-width:100%; word-break:break-all; }}
+.xb-hero {{ text-align:center; padding:1.6rem 1rem 1rem 1rem; }}
+.xb-hero h1 {{ font-size:2.3rem; margin:0 0 .5rem 0; font-weight:500; }}
+.xb-hero p {{ color:{MUTED}; font-size:1.12rem; margin:0 auto; max-width:760px; }}
+.xb-kpi {{ background:{SOFT}; border-radius:16px; padding:.9rem 1.1rem; overflow:hidden; height:100%; }}
+.xb-kpi .v {{ font-size:1.8rem; font-weight:500; line-height:1.15; color:{PRIMARY}; }}
+.xb-kpi .v.long {{ font-size:1.05rem; word-break:break-all; }}
+.xb-kpi .l {{ font-size:.85rem; color:{MUTED}; font-weight:500; }}
+.xb-kpi .s {{ font-size:.8rem; color:{MUTED}; }}
 
-/* step flow */
-.xb-step {{ display:flex; gap:.85rem; align-items:flex-start; margin:.2rem 0 .5rem 0; }}
-.xb-step .n {{ min-width:34px; height:34px; border-radius:50%; background:{PRIMARY}; color:#fff; font-weight:700;
-  display:flex; align-items:center; justify-content:center; font-size:.95rem; box-shadow:0 2px 6px rgba(26,86,255,.3); }}
-.xb-step .t {{ font-size:1.12rem; font-weight:700; line-height:1.2; }}
-.xb-step .d {{ color:{MUTED}; font-size:.9rem; margin-top:.15rem; }}
+/* big answer */
+.xb-answer {{ text-align:center; background:{SOFT}; border-radius:20px; padding:1.6rem 1rem; margin:.4rem 0 1rem 0; }}
+.xb-answer .e {{ font-size:3.2rem; line-height:1.1; }}
+.xb-answer .t {{ font-size:2.2rem; font-weight:500; }}
+.xb-answer .s {{ color:{MUTED}; font-size:1.05rem; margin-top:.3rem; }}
+
+/* slide header */
+.xb-slide {{ margin:.2rem 0 .8rem 0; }}
+.xb-slide .t {{ font-size:1.7rem; font-weight:500; line-height:1.25; }}
+.xb-slide .d {{ color:{MUTED}; font-size:1.05rem; margin-top:.25rem; }}
+.xb-step {{ display:flex; gap:.85rem; align-items:flex-start; margin:.4rem 0 .6rem 0; }}
+.xb-step .n {{ min-width:32px; height:32px; border-radius:50%; background:{PRIMARY}; color:#fff; font-weight:500; display:flex; align-items:center; justify-content:center; }}
+.xb-step .t {{ font-size:1.2rem; font-weight:500; }}
+.xb-step .d {{ color:{MUTED}; font-size:.95rem; }}
+
+/* progress */
+.xb-prog {{ height:6px; background:#e8eaed; border-radius:99px; overflow:hidden; margin:.2rem 0 .6rem 0; }}
+.xb-prog > div {{ height:100%; background:{PRIMARY}; border-radius:99px; transition:width .4s ease; }}
+.xb-foot {{ text-align:center; color:{MUTED}; font-size:.9rem; padding-top:.5rem; }}
+
+/* stepper (radio with key ending in __nav) */
+div[class*="__nav"] div[role="radiogroup"] {{ gap:.25rem; flex-wrap:wrap; justify-content:center; }}
+div[class*="__nav"] label {{ padding:.3rem .8rem; border-radius:999px; border:1px solid {LINE}; cursor:pointer; margin:0; background:#fff; }}
+div[class*="__nav"] label > div:first-child {{ display:none; }}
+div[class*="__nav"] label p {{ font-size:.88rem; font-weight:500; color:{MUTED}; margin:0; }}
+div[class*="__nav"] label:has(input:checked) {{ background:{PRIMARY}; border-color:{PRIMARY}; }}
+div[class*="__nav"] label:has(input:checked) p {{ color:#fff; }}
+div[class*="__nav"] label:hover {{ background:#e8f0fe; }}
 
 /* callouts */
-.xb-call {{ border-radius:12px; padding:.8rem 1rem; margin:.5rem 0; font-size:.92rem; border:1px solid; }}
-.xb-call.tip {{ background:#eef4ff; border-color:#cddcff; }}
-.xb-call.warn {{ background:#fff7e8; border-color:#f4d9a0; }}
-.xb-call.ok {{ background:#ecf9f1; border-color:#b4e2c6; }}
-.xb-call.bad {{ background:#fdeeee; border-color:#f3c0c0; }}
+.xb-call {{ border-radius:14px; padding:.8rem 1rem; margin:.6rem 0; font-size:.98rem; border:1px solid; }}
+.xb-call.tip {{ background:#e8f0fe; border-color:#d2e3fc; }}
+.xb-call.warn {{ background:#fef7e0; border-color:#feefc3; }}
+.xb-call.ok {{ background:#e6f4ea; border-color:#ceead6; }}
+.xb-call.bad {{ background:#fce8e6; border-color:#fad2cf; }}
 .xb-call b.h {{ display:block; margin-bottom:.15rem; }}
+.xb-say {{ background:{SOFT}; border-left:4px solid {PRIMARY}; border-radius:10px; padding:.7rem 1rem; margin:.5rem 0; font-size:1.05rem; }}
+.xb-look {{ color:{MUTED}; font-size:.92rem; margin:.1rem 0 .8rem 0; }}
+.xb-verdict {{ border-radius:16px; padding:1rem 1.3rem; font-size:1.15rem; font-weight:500; margin:.3rem 0 .8rem 0; }}
+.xb-verdict.agree {{ background:#e6f4ea; color:#137333; }}
+.xb-verdict.disagree {{ background:#fef7e0; color:#b06000; }}
 
-/* verdict */
-.xb-verdict {{ border-radius:14px; padding:1rem 1.3rem; font-size:1.05rem; font-weight:600; border:1px solid; margin:.3rem 0 .8rem 0; }}
-.xb-verdict.agree {{ background:#ecf9f1; border-color:#b4e2c6; color:#14683a; }}
-.xb-verdict.disagree {{ background:#fff4e5; border-color:#f4d9a0; color:#8a5a00; }}
-
-/* arch flow */
+/* model-flow */
 .xb-arch {{ display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; }}
-.xb-block {{ background:#fff; border:1px solid #cfd8e6; border-left:4px solid {PRIMARY}; border-radius:8px; padding:.35rem .6rem; font-size:.76rem; }}
+.xb-block {{ background:#fff; border:1px solid {LINE}; border-left:4px solid {PRIMARY}; border-radius:10px; padding:.4rem .7rem; font-size:.85rem; }}
 .xb-block small {{ color:{MUTED}; display:block; }}
-.xb-arrow {{ color:#9aa6ba; font-size:1.1rem; }}
+.xb-arrow {{ color:#9aa0a6; font-size:1.1rem; }}
 
-.stButton>button[kind="primary"] {{ background:{PRIMARY}; border:none; border-radius:9px; font-weight:600; }}
-.stButton>button {{ border-radius:9px; font-weight:600; }}
-div[data-testid="stFileUploaderDropzone"] {{ border:2px dashed #c6d2e6; border-radius:14px; background:#fff; }}
-.stTabs [data-baseweb="tab"] {{ font-weight:600; }}
-.small-muted {{ color:{MUTED}; font-size:.82rem; }}
+.stButton>button {{ border-radius:999px; font-weight:500; padding:.45rem 1.3rem; border:1px solid {LINE}; }}
+.stButton>button[kind="primary"] {{ background:{PRIMARY}; border:none; color:#fff; }}
+.stButton>button[kind="primary"]:hover {{ background:#1765cc; }}
+div[data-testid="stFileUploaderDropzone"] {{ border:2px dashed {LINE}; border-radius:16px; background:{SOFT}; }}
+.stTabs [data-baseweb="tab"] {{ font-weight:500; }}
+.small-muted {{ color:{MUTED}; font-size:.85rem; }}
+@media (max-width: 700px) {{ html, body, .stApp {{ font-size:16px; }} .xb-hero h1 {{ font-size:1.7rem; }} }}
 </style>
 """
+
+# keys that must never be re-assigned (buttons / uploaders / editors cannot be set through session_state)
+_NO_KEEP_SUFFIX = ("_run", "_rnd", "_play", "_file", "_dl", "_ex", "_tf_ed", "_btn", "_go", "_again", "_back", "_next", "_ask", "_reset", "verify")
 
 
 def inject_css():
     st.markdown(CSS, unsafe_allow_html=True)
+
+
+def keep_state(prefixes):
+    """Streamlit forgets the value of a widget that is not drawn in a run. Because every page here is a
+    step-by-step 'slide show', we re-assign the values of the input widgets on each run so that going to
+    another slide and back never resets what the person chose."""
+    for k in list(st.session_state.keys()):
+        if isinstance(k, str) and k.startswith(tuple(prefixes)) and not k.endswith(_NO_KEEP_SUFFIX) and not k.endswith("__nav"):
+            try:
+                st.session_state[k] = st.session_state[k]
+            except Exception:  # noqa
+                pass
 
 
 def esc(t):
@@ -103,26 +149,22 @@ def chip(text, kind=""):
     return f'<span class="xb-chip {kind}">{esc(text)}</span>'
 
 
-def header(right_html=""):
-    c1, c2, c3 = st.columns([2.3, 5.6, 2.1], vertical_alignment="center")
+def header():
+    c1, c2, c3 = st.columns([2.0, 6.2, 1.8], vertical_alignment="center")
     with c1:
-        st.markdown('<div class="xb-brand"><div class="xb-logo">X</div><div><b><span style="color:#1a45c7">XBCI</span> '
-                    'Explainable BCI</b><span>Motor-imagery EEG · EEGNet vs CSP+LDA</span></div></div>',
-                    unsafe_allow_html=True)
+        st.markdown('<div class="xb-brand"><div class="xb-logo"><i>X</i></div><div><b>XBCI</b><span>See how a brain-computer interface thinks</span></div></div>', unsafe_allow_html=True)
     return c2, c3
 
 
 def hero(title, text, chips=()):
     ch = " ".join(chips)
-    st.markdown(f'<div class="xb-hero"><h1>{title}</h1><p>{text}</p><div style="margin-top:.8rem">{ch}</div></div>',
-                unsafe_allow_html=True)
+    st.markdown(f'<div class="xb-hero"><h1>{title}</h1><p>{text}</p><div style="margin-top:.8rem">{ch}</div></div>', unsafe_allow_html=True)
 
 
 def kpi(label, value, sub=""):
     import re
     long_cls = " long" if len(re.sub(r"<[^>]+>", "", str(value))) > 11 else ""
-    return (f'<div class="xb-kpi"><div class="l">{esc(label)}</div><div class="v{long_cls}">{value}</div>'
-            f'<div class="s">{sub}</div></div>')
+    return f'<div class="xb-kpi"><div class="l">{esc(label)}</div><div class="v{long_cls}">{value}</div><div class="s">{sub}</div></div>'
 
 
 def kpi_row(items):
@@ -135,13 +177,29 @@ def callout(kind, title, body):
     st.markdown(f'<div class="xb-call {kind}"><b class="h">{title}</b>{body}</div>', unsafe_allow_html=True)
 
 
+def say(text):
+    """One-sentence plain-language takeaway (the thing a child should remember)."""
+    st.markdown(f'<div class="xb-say">{text}</div>', unsafe_allow_html=True)
+
+
+def look(text):
+    """'What am I looking at?' caption placed directly under a chart."""
+    st.markdown(f'<div class="xb-look"><b>How to read this:</b> {text}</div>', unsafe_allow_html=True)
+
+
+def slide_title(title, desc=""):
+    st.markdown(f'<div class="xb-slide"><div class="t">{title}</div><div class="d">{desc}</div></div>', unsafe_allow_html=True)
+
+
 def step_header(n, title, desc=""):
-    st.markdown(f'<div class="xb-step"><div class="n">{n}</div><div><div class="t">{title}</div>'
-                f'<div class="d">{desc}</div></div></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="xb-step"><div class="n">{n}</div><div><div class="t">{title}</div><div class="d">{desc}</div></div></div>', unsafe_allow_html=True)
+
+
+def big_answer(emoji, text, sub=""):
+    st.markdown(f'<div class="xb-answer"><div class="e">{emoji}</div><div class="t">{text}</div><div class="s">{sub}</div></div>', unsafe_allow_html=True)
 
 
 def arch_flow(blocks):
-    """blocks: list of (title, subtitle)."""
     parts = []
     for i, (t, s) in enumerate(blocks):
         parts.append(f'<div class="xb-block"><b>{esc(t)}</b><small>{esc(s)}</small></div>')
@@ -150,9 +208,58 @@ def arch_flow(blocks):
     st.markdown('<div class="xb-arch">' + "".join(parts) + "</div>", unsafe_allow_html=True)
 
 
+# ----------------------------------------------------------------------------- the "slide show"
+def goto(key, label):
+    st.session_state[f"{key}__nav"] = label
+
+
+def _step(key, delta, labels):
+    cur = st.session_state.get(f"{key}__nav", labels[0])
+    i = labels.index(cur) if cur in labels else 0
+    st.session_state[f"{key}__nav"] = labels[max(0, min(len(labels) - 1, i + delta))]
+
+
+def pager(key, steps, unlocked=None, locked_msg="Please finish the earlier step first.", show_footer=True):
+    """Show ONE step at a time with a progress bar, clickable step chips and Back / Next buttons.
+
+    steps: list of (label, render_fn).  unlocked: index of the last step the person may open (None = all).
+    """
+    labels = [s[0] for s in steps]
+    nk = f"{key}__nav"
+    if st.session_state.get(nk) not in labels:
+        st.session_state[nk] = labels[0]
+    i = labels.index(st.session_state[nk])
+    n = len(labels)
+    max_ok = n - 1 if unlocked is None else unlocked
+    pct = int(100 * (i + 1) / n)
+    st.markdown(f'<div class="xb-prog"><div style="width:{pct}%"></div></div>', unsafe_allow_html=True)
+    st.radio("Steps", labels, horizontal=True, key=nk, label_visibility="collapsed")
+    i = labels.index(st.session_state[nk])
+    if i > max_ok:
+        callout("warn", "One step at a time ", locked_msg)
+        st.button(f"Go to “{labels[max_ok]}”", key=f"{key}_go", on_click=goto, args=(key, labels[max_ok]))
+        return i
+    steps[i][1]()
+    if show_footer:
+        st.markdown("<div style='height:.6rem'></div>", unsafe_allow_html=True)
+        b1, mid, b3 = st.columns([1, 2, 1], vertical_alignment="center")
+        with b1:
+            st.button("◀  Back", key=f"{key}_back", on_click=_step, args=(key, -1, labels), disabled=i == 0, use_container_width=True)
+        with mid:
+            st.markdown(f'<div class="xb-foot">Step {i + 1} of {n}</div>', unsafe_allow_html=True)
+        with b3:
+            st.button("Next  ▶", key=f"{key}_next", type="primary", on_click=_step, args=(key, 1, labels), disabled=(i >= n - 1 or i + 1 > max_ok), use_container_width=True)
+    return i
+
+
 # ----------------------------------------------------------------------------- version-safe widgets
 def plot(fig, key=None):
-    cfg = {"displaylogo": False, "toImageButtonOptions": {"scale": 2}}
+    cfg = {"displaylogo": False, "toImageButtonOptions": {"scale": 2}, "modeBarButtonsToRemove": ["lasso2d", "select2d"]}
+    try:
+        from . import viz
+        viz.ensure_axis_titles(fig)
+    except Exception:  # noqa
+        pass
     try:
         st.plotly_chart(fig, width="stretch", key=key, config=cfg)
     except TypeError:
